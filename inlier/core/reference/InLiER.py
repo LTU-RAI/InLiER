@@ -562,6 +562,53 @@ class InLiER:
         covs /= denom[:, None, None]
         covs[~valid] = 0.0
 
+        return InLiER.classify_shape(covs, valid, n_classes)
+
+    @staticmethod
+    def classify_shape(
+            covs: np.ndarray,
+            valid: np.ndarray,
+            n_classes: int = 3,
+        ) -> Tuple[np.ndarray, np.ndarray]:
+        """Shape classes from neighbourhood covariances (linear / planar / scatter).
+
+        The classification half of ``_compute_shape_pca``, callable on
+        covariances computed elsewhere (e.g. a keypoint tracker's own).
+
+        Parameters
+        ----------
+        covs      : (K, 3, 3) neighbourhood covariance matrices.
+        valid     : (K,) bool, the rows with enough neighbours for a valid
+                    PCA; the others are scatter.
+        n_classes : 3, 5, or 7 — controls inclination sub-bins.
+
+        Returns
+        -------
+        shape_class : (K,) int16
+        lps         : (K, 3) float32  [linearity, planarity, scatter]
+        """
+        valid = np.asarray(valid, dtype=bool)
+        covs = np.where(valid[:, None, None],
+                        np.asarray(covs, dtype=np.float64).reshape(-1, 3, 3), 0.0)
+        K = covs.shape[0]
+
+        n_classes = int(n_classes)
+        if n_classes <= 3:
+            n_incl_bins, scatter_id = 0, 2
+        elif n_classes <= 5:
+            n_incl_bins, scatter_id = 2, 4
+        else:
+            n_incl_bins, scatter_id = 3, 6
+
+        shape_class = np.full(K, scatter_id, dtype=np.int16)
+        lps = np.zeros((K, 3), dtype=np.float32)
+
+        if K == 0:
+            return shape_class, lps
+        if not valid.any():
+            lps[:, 2] = 1.0
+            return shape_class, lps
+
         ## batched eigendecomposition
         evals_asc, evecs_asc = np.linalg.eigh(covs)
         evals = evals_asc[:, ::-1]

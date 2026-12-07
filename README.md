@@ -54,7 +54,7 @@ cd InLiER
 pip install -e ".[eval]"
 
 python3 -c "import inlier; from inlier.core.InLiER import _BACKEND; print(inlier.__version__, _BACKEND)"
-# 1.1.0 cpp
+# 1.2.0 cpp
 ```
 
 ### As a library
