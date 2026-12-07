@@ -6,6 +6,12 @@ Public API
 ``InLiER_Matcher``    MINT shortlist / BEAM rerank / token-guided verification
 ``InLiER_Config``     encoder configuration, plus the per-stage config dataclasses
 
+Building blocks, for keypoints found outside the encoder (``inlier.core.tokens``)
+and for scoring descriptors outside a matcher (``inlier.core.mint``):
+``align_ground``, ``classify_shape``, ``tokenize_with_classes``,
+``pack_token_ids`` / ``unpack_token_ids``, ``bin_radial`` / ``bin_azimuth``,
+``mint_vector``, ``mint_l1``.
+
 Attribute access is lazy (PEP 562).  ``import inlier`` on its own touches
 neither the compiled extension nor ``small_gicp``; the first attribute access
 pulls in ``inlier.core``.  Two things depend on that: ``inlier --help`` stays
@@ -36,6 +42,15 @@ _LAZY = {
     "VerifyOutput": "inlier.core.Dataclasses",
     "GICPRefineConfig": "inlier.core.Dataclasses",
     "GICPRefineOutput": "inlier.core.Dataclasses",
+    "align_ground": "inlier.core.tokens",
+    "classify_shape": "inlier.core.tokens",
+    "tokenize_with_classes": "inlier.core.tokens",
+    "pack_token_ids": "inlier.core.tokens",
+    "unpack_token_ids": "inlier.core.tokens",
+    "bin_radial": "inlier.core.tokens",
+    "bin_azimuth": "inlier.core.tokens",
+    "mint_vector": "inlier.core.mint",
+    "mint_l1": "inlier.core.mint",
 }
 
 
@@ -75,5 +90,15 @@ if TYPE_CHECKING:  # keep the lazy names visible to type checkers and IDEs
     )
     from inlier.core.InLiER import InLiER
     from inlier.core.InLiER_Matcher import InLiER_Matcher
+    from inlier.core.mint import mint_l1, mint_vector
+    from inlier.core.tokens import (
+        align_ground,
+        bin_azimuth,
+        bin_radial,
+        classify_shape,
+        pack_token_ids,
+        tokenize_with_classes,
+        unpack_token_ids,
+    )
 
 __all__ = ["__version__", *sorted(_LAZY)]

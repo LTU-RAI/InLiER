@@ -83,3 +83,38 @@ See [Configuration](configuration.md) for what the individual parameters do.
 Imports are lazy: `import inlier` alone loads neither the compiled extension nor
 `small_gicp`, so setting `INLIER_FORCE_PYTHON=1` before the first attribute
 access still selects the backend — see [C++ Core](cpp-core.md).
+
+## Building blocks
+
+A front end that finds its own keypoints (a tracker, a map), or compares scans
+outside a matcher, uses the encoder's and the matcher's pieces directly. They
+are exported at the top level next to the classes:
+
+| function | what it does |
+|---|---|
+| `align_ground(plane_normal, plane_point)` | the 4×4 `T_ground` (normal onto +Z, ground at z = 0), from the active backend |
+| `classify_shape(covs, valid, n_classes)` | shape classes (and linearity / planarity / scatter) from neighbourhood covariances: the second half of the encoder's shape PCA |
+| `tokenize_with_classes(keypoints, shape_class, config)` | keypoint-mode tokens with the shape classes given instead of found by PCA |
+| `pack_token_ids`, `unpack_token_ids` | the mixed-radix token codec |
+| `bin_radial`, `bin_azimuth` | the range and azimuth bins |
+| `mint_vector(token_id, config)` | the compact MINT descriptor: token counts over (range, shape), `(N_r·N_s,)` |
+| `mint_l1(q, d, eps=1e-9)` | MINT's `l1_intersection` score, row by row on 2-D inputs, a float for two vectors |
+
+```python
+import inlier
+from inlier import InLiER_Config, InLiER_Keypoints
+
+cfg = InLiER_Config()
+T_ground = inlier.align_ground(plane_normal, plane_point)
+kp = InLiER_Keypoints(p=p_sensor, T_ground=T_ground)        # your own keypoints, sensor frame
+shape_class, _ = inlier.classify_shape(covs, valid, cfg.N_s) # your own (K, 3, 3) covariances
+tokens = inlier.tokenize_with_classes(kp, shape_class, cfg)
+
+v = inlier.mint_vector(tokens.token_id, cfg)
+inlier.mint_l1(v, other_v)                                   # 1.0 for identical distributions
+```
+
+Given the classes the encoder's own shape PCA finds, `tokenize_with_classes` returns
+the encoder's keypoint-mode tokens bit for bit (`tests/test_public_api.py`).
+`mint_l1` does not prune a pair to their shared height rows, as
+`InLiER_Matcher.shortlist` does before scoring.
