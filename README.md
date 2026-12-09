@@ -1,24 +1,24 @@
 <div align="center">
 
-# InLiER
-## Learning-Free Heterogeneous LiDAR Place Recognition via Intermediate Mixed-Radix Structural Keypoint Tokenization
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/logo_dark.svg">
+  <img src="figures/logo_light.svg" alt="InLiER: Intermediate LiDAR Encoding for Retrieval">
+</picture>
+
+### Learning-Free Heterogeneous LiDAR Place Recognition via Intermediate Mixed-Radix Structural Keypoint Tokenization
 
 [![arXiv](https://img.shields.io/badge/Arxiv-2607.16862-b31b1b.svg?logo=arXiv)](https://arxiv.org/abs/2607.16862)
 [![DOI:10.1109/LRA.2026.3723737](https://img.shields.io/badge/IEEE-10.1109/LRA.2026.3723737-00629B.svg)](https://doi.org/10.1109/LRA.2026.3723737)
-  <a href="https://www.youtube.com/watch?v=f73wsWx8vxg/"><img src="https://badges.aleen42.com/src/youtube.svg" alt="YouTube" /></a>
-
+<a href="https://www.youtube.com/watch?v=f73wsWx8vxg/"><img src="https://badges.aleen42.com/src/youtube.svg" alt="YouTube" /></a>
 ![Python](https://img.shields.io/badge/Python-00599C?logo=python&logoColor=ffdd54)
 ![C++](https://img.shields.io/badge/C++-00599C?logo=cplusplus&logoColor=white)
+![Learning-free](https://img.shields.io/badge/Learning--free-55A868)
 [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](https://choosealicense.com/licenses/mit/)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)
 
 [**Nikolaos Stathoulopoulos**](https://github.com/nstathou) · [**George Nikolakopoulos**](https://github.com/geonikolak)
 
 </div>
-
-<p align=center>
-  <img src="figures/InLiER-pipeline_git.png" alt="InLiER pipeline" width="65%"/>
-</p>
 
 ## 💡 Introduction
 
@@ -36,6 +36,7 @@ The pipeline re-organizes one token vocabulary across three stages:
 
 ## 📰 Latest News
 
+- **[2026-12-07]** 🏷️ **v1.2.0** — the encoder's and matcher's building blocks are public, for front-ends that find their own keypoints: [`tokenize_with_classes`](docs/python-api.md#building-blocks) tokenizes your keypoints with your shape classes, and [`mint_vector`](docs/python-api.md#building-blocks) and `mint_l1` score MINT descriptors without a matcher. [opt-key](https://github.com/LTU-RAI/opt-key) samples keyframes with them. See [Python API](docs/python-api.md#building-blocks).
 - **[2026-09-04]** 👁️ **Live viewer** — `inlier run --live` streams the session frame by frame in a 3D window (map, keypoints, trajectory nodes, loop closure edges, descriptors and per-stage timings), built on [**Iridescence**](https://github.com/koide3/iridescence) — the OpenGL viewer behind [GLIM](https://github.com/koide3/glim) — through its [`pyridescence`](https://pypi.org/project/pyridescence/) bindings. Requires the new `[viz]` extra. See [Command Line](docs/cli.md#watching-it-run----live).
 - **[2026-09-03]** 🧰 **New commands, and KITTI** — [`inlier eval online-lcd`](docs/cli.md#online-loop-closure-detection) scores a single session causally, against a database that grows as it goes; [`inlier run`](docs/cli.md#producing-loop-closures) drops the labels entirely and emits loop closures with their 6-DoF constraints for data with no ground truth; and [`inlier match`](docs/cli.md#matching-two-encodings) scores two encodings against each other stage by stage, for when you want to know why a particular pair did or did not match. Alongside them, we added support for [`--dataset-type kitti`](docs/custom-data.md#kitti-odometry) which reads the KITTI odometry benchmark directly, applying the camera->velodyne correction its ground-truth poses need. See [Command Line](docs/cli.md).
 - **[2026-09-02]** 🏷️ **v1.0.0** — the `inlier` command line (`doctor`, `config`, `encode`, `gt`, `eval`, `play`, `bench`), a layered YAML configuration, and a full documentation set under [`docs/`](docs).
