@@ -298,10 +298,11 @@ class PyMatcher {
   inlier::ShortlistResult Shortlist(const Arr<uint64_t> &q_tid,
                                     const inlier::ShortlistConfig &cfg,
                                     int topk, double topk_pct,
-                                    int64_t max_db_index) {
+                                    int64_t max_db_index,
+                                    std::optional<std::vector<int64_t>> ids) {
     const auto q = TokenArrayToVector(q_tid);
     py::gil_scoped_release release;
-    return m_.Shortlist(q, cfg, topk, topk_pct, max_db_index);
+    return m_.Shortlist(q, cfg, topk, topk_pct, max_db_index, ids);
   }
 
   inlier::BeamResult BeamScore(const Arr<uint64_t> &q_tid,
@@ -534,7 +535,8 @@ PYBIND11_MODULE(_inlier_pybind, m) {
            "-> (token_id, hb, rb, sb, ab, max_active_hb)")
       .def("shortlist", &PyMatcher::Shortlist, py::arg("query_token_id"),
            py::arg("config"), py::arg("topk") = -1,
-           py::arg("topk_pct") = -1.0, py::arg("max_db_index") = -1)
+           py::arg("topk_pct") = -1.0, py::arg("max_db_index") = -1,
+           py::arg("ids") = py::none())
       .def("beam_score", &PyMatcher::BeamScore, py::arg("query_token_id"),
            py::arg("candidate_ids"), py::arg("config"), py::arg("topk") = -1,
            py::arg("topk_pct") = -1.0)

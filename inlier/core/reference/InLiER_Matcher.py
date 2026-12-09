@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 import time as _time
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 import small_gicp
@@ -244,6 +244,7 @@ class InLiER_Matcher:
         topk_pct: Optional[float] = None,
         verbose: Optional[bool] = True,
         max_db_index: Optional[int] = None,
+        ids: Optional[Iterable[int]] = None,
     ) -> ShortlistOutput:
         """Query the database; return a shortlist sorted by MINT score.
 
@@ -258,6 +259,11 @@ class InLiER_Matcher:
                        the returned ids all see only those scans, so a
                        bounded call equals an unbounded call on a database
                        built from that prefix.
+        ids          : Search only these database ids (a spatial gate, say),
+                       of the first ``max_db_index``: only they are scored
+                       and top-k resolution counts only them, so again it
+                       equals a database built from just those scans.
+                       Duplicates count once; an unknown id raises KeyError.
         """
         t0 = _time.perf_counter()
         self.finalize()
@@ -268,10 +274,20 @@ class InLiER_Matcher:
             N = min(int(max_db_index), N)
         if N <= 0:
             return ShortlistOutput(ids=[], scores=[])
+        rows = None
+        if ids is not None:
+            try:
+                rows = sorted({self._id_to_index[int(i)] for i in ids})
+            except KeyError as e:
+                raise KeyError(f"database_id {e.args[0]} not found.") from None
+            rows = np.array([r for r in rows if r < N], dtype=np.int64)
+            if len(rows) == 0:
+                return ShortlistOutput(ids=[], scores=[])
 
         k = self._resolve_topk(
             topk, topk_pct,
-            self._shortlist_cfg.topk, self._shortlist_cfg.topk_pct, N,
+            self._shortlist_cfg.topk, self._shortlist_cfg.topk_pct,
+            N if rows is None else len(rows),
         )
 
         ## reconstruct query hist_matrix
@@ -283,10 +299,10 @@ class InLiER_Matcher:
             query_tokens.token_id, Na, V, Nh, Nr * Ns,
         )
 
-        scores = self._score_mint(q_hm, q["max_active_hb"], N)
-        ids, sc = self._topk_sorted(scores, k)
+        scores = self._score_mint(q_hm, q["max_active_hb"], N, rows)
+        top, sc = self._topk_sorted(scores, k, rows)
         out = ShortlistOutput(
-            ids=[int(x) for x in ids],
+            ids=[int(x) for x in top],
             scores=[float(x) for x in sc],
         )
         if verbose:
@@ -878,6 +894,7 @@ class InLiER_Matcher:
         q_hm: np.ndarray,
         q_max_hb: int,
         n_db: int,
+        rows: Optional[np.ndarray] = None,
     ) -> np.ndarray:
         """Ceiling-prune, then score using the configured mode and function.
 
@@ -901,6 +918,7 @@ class InLiER_Matcher:
         q_hm      : (Nh, Rw) query histogram (Rw = Nr·Ns).
         q_max_hb  : highest occupied height bin of the query.
         n_db      : score only the first ``n_db`` DB scans (view, no copy).
+        rows      : or only these DB rows (insertion indices).
 
         Returns
         -------
@@ -911,7 +929,10 @@ class InLiER_Matcher:
         eps        = float(cfg.eps)
         min_shared = int(cfg.min_shared_rows)
 
-        HM, max_hbs = self._HM[:n_db], self._max_hbs[:n_db]
+        if rows is None:
+            HM, max_hbs = self._HM[:n_db], self._max_hbs[:n_db]
+        else:
+            HM, max_hbs = self._HM[rows], self._max_hbs[rows]
 
         N, Nh, Rw = HM.shape           # (N_db, N_h, N_r·N_s)
 
@@ -1517,8 +1538,10 @@ class InLiER_Matcher:
         self,
         scores: np.ndarray,
         k: int,
+        rows: Optional[np.ndarray] = None,
     ) -> Tuple[np.ndarray, np.ndarray]:
-        """Return (db_ids, scores) for top-k, sorted descending."""
+        """Return (db_ids, scores) for top-k, sorted descending; ``rows``: the
+        DB rows ``scores`` are of (default: the first ``len(scores)``)."""
         assert self.db_ids is not None
         N = scores.shape[0]
         if k >= N:
@@ -1527,7 +1550,8 @@ class InLiER_Matcher:
             idx = np.argpartition(scores, -k)[-k:].astype(np.int64)
         order = np.argsort(scores[idx])[::-1]
         idx = idx[order]
-        return self.db_ids[idx], scores[idx]
+        db_ids = self.db_ids if rows is None else self.db_ids[rows]
+        return db_ids[idx], scores[idx]
 
     @staticmethod
     def _topk_order(scores: np.ndarray, k: int) -> np.ndarray:

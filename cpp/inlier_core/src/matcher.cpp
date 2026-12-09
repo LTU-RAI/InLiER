@@ -277,7 +277,8 @@ ScanData Matcher::GetScanData(int64_t database_id) const {
 
 ShortlistResult Matcher::Shortlist(
     const std::vector<uint64_t> &query_token_id, const ShortlistConfig &cfg,
-    int topk_override, double topk_pct_override, int64_t max_db_index) {
+    int topk_override, double topk_pct_override, int64_t max_db_index,
+    const std::optional<std::vector<int64_t>> &ids) {
   Finalize();  // lazy, as in Python
 
   const auto N_db = static_cast<int64_t>(db_ids_.size());
@@ -290,8 +291,29 @@ ShortlistResult Matcher::Shortlist(
   if (N <= 0) {
     return out;
   }
+  // The scans scored, as DB rows in insertion order: the first N, or those
+  // of them named in ids -- again exactly a DB built from just those scans.
+  std::vector<size_t> rows;
+  if (ids) {
+    rows.reserve(ids->size());
+    for (const int64_t id : *ids) {
+      const size_t r = IndexOf(id);  // an unknown id throws
+      if (static_cast<int64_t>(r) < N) {
+        rows.push_back(r);
+      }
+    }
+    std::sort(rows.begin(), rows.end());
+    rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
+  } else {
+    rows.resize(static_cast<size_t>(N));
+    std::iota(rows.begin(), rows.end(), size_t{0});
+  }
+  const auto M = static_cast<int64_t>(rows.size());
+  if (M == 0) {
+    return out;
+  }
   const int k = ResolveTopK(topk_override, topk_pct_override, cfg.topk,
-                            cfg.topk_pct, N);
+                            cfg.topk_pct, M);
 
   const size_t Rw = static_cast<size_t>(Nr_) * Ns_;
   const size_t V = static_cast<size_t>(Nh_) * Rw;
@@ -305,7 +327,7 @@ ShortlistResult Matcher::Shortlist(
     q_max_hb = std::max(q_max_hb, static_cast<int>(b.hb));
   }
 
-  std::vector<double> scores(static_cast<size_t>(N), 0.0);
+  std::vector<double> scores(static_cast<size_t>(M), 0.0);
 
   if (q_max_hb >= 0) {
     // q_row_active[h] = (row sum >= 0.5)
@@ -338,7 +360,8 @@ ShortlistResult Matcher::Shortlist(
     const double eps = cfg.eps;
 
 #pragma omp parallel for schedule(static)
-    for (int64_t i = 0; i < N; ++i) {
+    for (int64_t r = 0; r < M; ++r) {
+      const size_t i = rows[static_cast<size_t>(r)];
       const int ceiling = std::min(q_max_hb, static_cast<int>(max_hbs_[i]));
       const int h_top = std::min(ceiling, Nh_ - 1);  // rows h <= ceiling
 
@@ -425,7 +448,7 @@ ShortlistResult Matcher::Shortlist(
         }
       }
       // Python stores the gated result as float32.
-      scores[static_cast<size_t>(i)] = static_cast<float>(score);
+      scores[static_cast<size_t>(r)] = static_cast<float>(score);
     }
   }
 
@@ -433,7 +456,7 @@ ShortlistResult Matcher::Shortlist(
   out.ids.reserve(order.size());
   out.scores.reserve(order.size());
   for (const size_t j : order) {
-    out.ids.push_back(db_ids_[j]);
+    out.ids.push_back(db_ids_[rows[j]]);
     out.scores.push_back(scores[j]);
   }
   return out;

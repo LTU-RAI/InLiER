@@ -386,6 +386,45 @@ def test_shortlist_max_db_index_equals_prefix_db(db_and_queries, cls, k):
         assert got.ids == want.ids and got.scores == want.scores
 
 
+@pytest.mark.parametrize("cls", MATCHER_CLASSES)
+def test_shortlist_ids_equals_subset_db(cls):
+    """Searching only some ids == the same search on a DB of only those scans.
+    Synthetic scans, so it runs without the descriptor cache."""
+    from inlier import pack_token_ids
+    c, rng = InLiER_Config(), np.random.default_rng(0)
+
+    def scan():                          # a few hundred tokens, a scan's own bin mix
+        n = int(rng.integers(150, 400))
+        hb = rng.integers(0, c.N_h, n)
+        rb = np.minimum(rng.geometric(rng.uniform(0.05, 0.3), n) - 1, c.N_r - 1)
+        return np.unique(pack_token_ids(hb, rb, rng.integers(0, c.N_s, n),
+                                        rng.integers(0, c.N_a, n), c.N_r, c.N_s, c.N_a))
+
+    db, queries = [scan() for _ in range(N_DB)], [scan() for _ in range(3)]
+    full = _fill(_new_matcher(cls), db)
+    keep = [3, 7, 8, 20, 21, 40, 55]
+    subset = _new_matcher(cls)
+    for i in keep:
+        subset.add(i, InLiER_Tokens(token_id=db[i]))
+    subset.finalize(verbose=False)
+
+    for q in queries[:3]:
+        tok = InLiER_Tokens(token_id=q)
+        for kw in (dict(topk=4), dict(topk_pct=0.5), dict(topk=N_DB)):
+            ## any order, duplicates counted once; topk_pct of the subset
+            got = full.shortlist(tok, verbose=False, ids=[55, 3, 40, 7, 8, 20, 21, 3], **kw)
+            want = subset.shortlist(tok, verbose=False, **kw)
+            assert got.ids == want.ids and got.scores == want.scores
+        ## max_db_index still bounds it
+        got = full.shortlist(tok, topk=N_DB, verbose=False, max_db_index=21, ids=keep)
+        assert sorted(got.ids) == [3, 7, 8, 20]
+        assert full.shortlist(tok, verbose=False, ids=[]).ids == []
+        assert full.shortlist(tok, verbose=False, max_db_index=3, ids=keep).ids == []
+
+    with pytest.raises(KeyError):
+        full.shortlist(InLiER_Tokens(token_id=queries[0]), verbose=False, ids=[3, 10 ** 6])
+
+
 def test_max_db_index_edges(matchers, db_and_queries):
     _, cpp_m = matchers
     _, queries = db_and_queries

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -43,11 +44,14 @@ class Matcher {
   /// scans in insertion order (exclusive bound), so causal exclusion
   /// happens inside the scoring loop rather than by discarding results
   /// afterwards -- which would silently cost recall whenever the excluded
-  /// frames dominate the top-k.
-  ShortlistResult Shortlist(const std::vector<uint64_t> &query_token_id,
-                            const ShortlistConfig &cfg, int topk_override,
-                            double topk_pct_override,
-                            int64_t max_db_index = -1);
+  /// frames dominate the top-k.  ids, when given, restricts it further to
+  /// those database ids (a spatial gate, say): only they are scored, and
+  /// top-k resolution counts only them.  Duplicates count once; ids at or
+  /// past max_db_index are left out; an unknown id throws.
+  ShortlistResult Shortlist(
+      const std::vector<uint64_t> &query_token_id, const ShortlistConfig &cfg,
+      int topk_override, double topk_pct_override, int64_t max_db_index = -1,
+      const std::optional<std::vector<int64_t>> &ids = std::nullopt);
 
   BeamResult BeamScore(const std::vector<uint64_t> &query_token_id,
                        const std::vector<int64_t> &candidate_ids,

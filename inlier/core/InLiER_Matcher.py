@@ -26,7 +26,7 @@ from __future__ import annotations
 import os as _os
 import time as _time
 import warnings as _warnings
-from typing import Dict, List, Optional
+from typing import Dict, Iterable, List, Optional
 
 import numpy as np
 
@@ -132,23 +132,30 @@ else:
             topk_pct: Optional[float] = None,
             verbose: Optional[bool] = True,
             max_db_index: Optional[int] = None,
+            ids: Optional[Iterable[int]] = None,
         ) -> ShortlistOutput:
             t0 = _time.perf_counter()
             self.finalize(verbose=verbose)
             N = len(self._cpp)
             if max_db_index is not None:
                 N = min(int(max_db_index), N)
-            if N <= 0:
+            if ids is not None:
+                ids = [int(i) for i in ids]
+            if N <= 0 or ids == []:
                 return ShortlistOutput(ids=[], scores=[])
 
-            res = self._cpp.shortlist(
-                np.ascontiguousarray(query_tokens.token_id),
-                _bridge.to_cpp_stage_config(
-                    _ip.ShortlistConfig, self._shortlist_cfg),
-                -1 if topk is None else int(topk),
-                -1.0 if topk_pct is None else float(topk_pct),
-                -1 if max_db_index is None else int(max_db_index),
-            )
+            try:
+                res = self._cpp.shortlist(
+                    np.ascontiguousarray(query_tokens.token_id),
+                    _bridge.to_cpp_stage_config(
+                        _ip.ShortlistConfig, self._shortlist_cfg),
+                    -1 if topk is None else int(topk),
+                    -1.0 if topk_pct is None else float(topk_pct),
+                    -1 if max_db_index is None else int(max_db_index),
+                    ids,
+                )
+            except IndexError as e:      ## an unknown id, as get_scan_data
+                raise KeyError(str(e)) from None
             out = ShortlistOutput(ids=list(res.ids), scores=list(res.scores))
             if verbose:
                 dt = _time.perf_counter() - t0
